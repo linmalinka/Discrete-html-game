@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LinkLock </title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>🔗 LinkLock</h1>
+      <p class="subtitle">Интерактивная визуализация задачи минимального вершинного покрытия</p>
+    </header>
+    <section class="card">
+      <h2>Задача о вершинном покрытии</h2>
+      <p>Задача о вершинном покрытии - это классическая NP-полная задача комбинаторной оптимизации.  В ней требуется найти минимальное вершинное покрытие графа.<br>
+      <p class="note"> Задача NP-полная, то есть неизвестны алгоритмы определения числа вершинного покрытия в произвольном графе, работающие за полиномиальное время. </p>
+    </section>
+
+    
+    <section class="card">
+      <h2>Что такое вершинное покрытие?</h2>
+      <p>Вершинным покрытием графа G = (V,E) называется такое подмножество S множества вершин графа V, что любое ребро этого графа инцидентно хотя бы одной вершине из множества S.<br>
+    </section>
+
+    <section class="card">
+      <h2>Что такое <strong>минимальное</strong> вершинное покрытие?</h2>
+      <p>Минимальным вершинным покрытием графа G = (V,E) называется вершинное покрытие, состоящее из наименьшего числа вершин.<br>
+    </section>
+
+
+    <section class="card">
+      <h2>Как играть?</h2>
+      <ol>
+        <p>1. Это учебная игра!</p>
+        <p>2. Кликайте по узлам, чтобы выбрать их</p>
+        <p>Цель: покрыть все рёбра <strong>минимальным</strong> количеством узлов</p>
+      </ol>
+      <p class="note"> <button id="start-btn" class="btn primary">▶ Начать игру</button> </p>
+
+    </section>
+
+
+  <script>
+    document.getElementById('start-btn').addEventListener('click', () => {
+      window.location.href = 'game.html';
+    });
+  </script>
+</body>
+</html>

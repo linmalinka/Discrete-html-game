@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LinkLock | Игра</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="container game-layout">
+    <nav class="nav-bar">
+      <a href="index.html" class="link">← На главную</a>
+      <span id="level-info">Уровень 1</span>
+    </nav>
+
+    <div class="game-box">
+      <svg id="graph-svg"></svg>
+      <div id="status-overlay" class="overlay hidden"></div>
+    </div>
+
+    <div class="controls">
+      <button id="btn-prev" class="btn prev">← Предыдущий</button>
+      <button id="btn-check" class="btn primary">✅ Проверить</button>
+      <button id="btn-next" class="btn secondary">Следующий →</button>
+    </div>
+
+    <div class="stats-panel">
+      <div class="stat"><span>Выбрано:</span> <strong id="stat-selected">0</strong></div>
+      <div class="stat"><span>Минимум:</span> <strong id="stat-optimal">?</strong></div>
+      <div class="stat"><span>Попыток:</span> <strong id="stat-attempts">0</strong></div>
+    </div>
+  </main>
+
+  <script>
+  const LEVELS = [
+    { name: "Путь из 3", nodes: [{x:150,y:210}, {x:320,y:210}, {x:490,y:210}], edges: [[0,1],[1,2]] },
+    { name: "Путь из 4", nodes: [{x:120,y:210}, {x:246,y:210}, {x:373,y:210}, {x:500,y:210}], edges: [[0,1],[1,2],[2,3]] },
+    { name: "Звезда", nodes: [{x:310,y:90}, {x:130,y:310}, {x:310,y:310}, {x:490,y:310}], edges: [[0,1],[0,2],[0,3]] },
+    { name: "Цикл 4", nodes: [{x:140,y:120}, {x:500,y:120}, {x:500,y:320}, {x:140,y:320}], edges: [[0,1],[1,2],[2,3],[3,0]] },
+    { name: "Сложный", nodes: [{x:100,y:220}, {x:270,y:130}, {x:440,y:220}, {x:270,y:340}, {x:190,y:270}], edges: [[0,1],[1,2],[2,3],[1,4]] },
+    { name: "Очень сложный", nodes: [{x:100,y:350}, {x:350,y:350}, {x:150,y:270}, {x:150,y:200}, {x:50,y:200}, {x:250,y:200}, {x:400,y:200}, {x:150,y:100}], edges: [[0,2],[1,2],[2,3],[3,4],[3,5],[5,6],[3,7]] },
+    { name: "Ветвление", nodes: [{x:300,y:80}, {x:150,y:180}, {x:300,y:180}, {x:450,y:180}, {x:225,y:280}, {x:375,y:280}], edges: [[0,1],[0,2],[0,3],[1,4],[3,5],[2,4],[2,5]] },
+    { name: "Два моста", nodes: [{x:120,y:150}, {x:240,y:150}, {x:360,y:150}, {x:480,y:150}, {x:120,y:280}, {x:240,y:280}, {x:360,y:280}, {x:480,y:280}], edges: [[0,1],[1,2],[2,3],[4,5],[5,6],[6,7],[1,5],[3,7]] },
+    { name: "Сетка", nodes: [{x:150,y:150}, {x:300,y:150}, {x:450,y:150}, {x:150,y:280}, {x:300,y:280}, {x:450,y:280}], edges: [[0,1],[1,2],[3,4],[4,5],[0,3],[1,4],[2,5],[0,4]] },
+    { name: "Кольцо с спицами", nodes: [{x:300,y:80}, {x:420,y:150}, {x:420,y:280}, {x:300,y:350}, {x:180,y:280}, {x:180,y:150}, {x:300,y:210}], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[0,6],[2,6],[4,6]] },
+    { name: "Лестница", nodes: [{x:150,y:120}, {x:270,y:120}, {x:390,y:120}, {x:510,y:120}, {x:150,y:260}, {x:270,y:260}, {x:390,y:260}, {x:510,y:260}], edges: [[0,1],[1,2],[2,3],[4,5],[5,6],[6,7],[0,4],[1,5],[2,6],[3,7]]},
+    { name: "Паутина", nodes: [{x:300,y:70}, {x:180,y:150}, {x:300,y:150}, {x:420,y:150}, {x:120,y:240}, {x:240,y:240}, {x:360,y:240}, {x:480,y:240}, {x:180,y:330}, {x:420,y:330}], edges: [[0,2],[1,2],[2,3],[1,4],[2,5],[2,6],[3,7],[4,5],[5,6],[6,7],[4,8],[7,9],[8,9]] },
+    { name: "Звезда", nodes: [{x:300,y:70}, {x:120,y:150}, {x:240,y:150}, {x:360, y:150}, {x:480, y:150},{x:200, y:240}, {x:400, y:240}, {x:300, y:300}, {x:150, y:380}, {x:450, y:380} ], edges: [[0,2],[1,2],[0,3],[2,3],[3,4],[1,5],[2,5],[3,6],[4,6],[5,8],[8,7],[7,9],[6,9]] },
+    { name: "Загагулина", nodes: [{x:260,y:70}, {x:140,y:150}, {x:120,y:240}, {x:320, y:200}, {x:360, y:110},{x:540, y:200}, {x:260, y:340}, {x:360, y:380}], edges: [[0,1],[1,2],[0,3],[2,3],[3,6],[0,4],[4,5],[5,7],[5,6],[6,7]]},
+  ];
+
+  let currentIdx = 0;
+  let selected = new Set();
+  let attempts = 0;
+  let currentMin = 0;
+
+  const svg = document.getElementById('graph-svg');
+  const statusEl = document.getElementById('status-overlay');
+  const statSelected = document.getElementById('stat-selected');
+  const statOptimal = document.getElementById('stat-optimal');
+  const statAttempts = document.getElementById('stat-attempts');
+  const levelInfo = document.getElementById('level-info');
+
+  // РАСЧЁТ МИНИМАЛЬНОГО ПОКРЫТИЯ 
+  function calculateMinCover(nodeCount, edges) {
+    for (let size = 0; size <= nodeCount; size++) {
+      if (hasCoverOfSize(0, size, nodeCount, edges, [])) return size;
+    }
+    return nodeCount;
+  }
+
+  function hasCoverOfSize(start, size, n, edges, current) {
+    if (current.length === size) {
+      const set = new Set(current);
+      return edges.every(([u, v]) => set.has(u) || set.has(v));
+    }
+    for (let i = start; i <= n - (size - current.length); i++) {
+      current.push(i);
+      if (hasCoverOfSize(i + 1, size, n, edges, current)) return true;
+      current.pop();
+    }
+    return false;
+  }
+
+  // отрисовка
+  function render() {
+    svg.innerHTML = '';
+    selected.clear();
+    attempts = 0;
+    
+    const lvl = LEVELS[currentIdx];
+    currentMin = calculateMinCover(lvl.nodes.length, lvl.edges);
+    
+    // ребра
+    lvl.edges.forEach(([u, v]) => {
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", lvl.nodes[u].x);
+      line.setAttribute("y1", lvl.nodes[u].y);
+      line.setAttribute("x2", lvl.nodes[v].x);
+      line.setAttribute("y2", lvl.nodes[v].y);
+      line.setAttribute("class", "edge");
+      line.dataset.u = u;
+      line.dataset.v = v;
+      svg.appendChild(line);
+    });
+
+    // Узлы
+    lvl.nodes.forEach((p, idx) => {
+      const circ = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      circ.setAttribute("cx", p.x);
+      circ.setAttribute("cy", p.y);
+      circ.setAttribute("r", 24);
+      circ.setAttribute("class", "node");
+      circ.dataset.idx = idx;
+      circ.addEventListener("click", () => toggleNode(idx));
+      svg.appendChild(circ);
+    });
+
+    updateAllUI();
+  }
+
+  // клик
+  function toggleNode(idx) {
+    selected.has(idx) ? selected.delete(idx) : selected.add(idx);
+    updateVisuals();
+    updateStats();
+  }
+
+  // обновление
+  function updateVisuals() {
+    document.querySelectorAll('.node').forEach(el => {
+      el.classList.toggle('selected', selected.has(Number(el.dataset.idx)));
+    });
+    document.querySelectorAll('.edge').forEach(el => {
+      const isCovered = selected.has(Number(el.dataset.u)) || selected.has(Number(el.dataset.v));
+      el.classList.toggle('covered', isCovered);
+    });
+  }
+
+  function updateStats() {
+    statSelected.textContent = selected.size;
+    statAttempts.textContent = attempts;
+  }
+
+  function updateAllUI() {
+    updateVisuals();
+    updateStats();
+    statOptimal.textContent = currentMin;
+    levelInfo.textContent = `Уровень ${currentIdx + 1}: ${LEVELS[currentIdx].name}`;
+  }
+
+  // проверка
+  function checkSolution() {
+    const lvl = LEVELS[currentIdx];
+    const allCovered = lvl.edges.every(([u, v]) => selected.has(u) || selected.has(v));
+    
+    attempts++;
+    updateStats();
+
+    if (!allCovered) {
+      showStatus(" Не все рёбра покрыты!", "error");
+      return;
+    }
+    if (selected.size === currentMin) showStatus("Идеально! Минимальное покрытие.", "success");
+    else if (selected.size === currentMin + 1) showStatus(" Работает! Но можно на 1 узел меньше.", "warning");
+    else showStatus(` Покрытие есть, но оптимально — ${currentMin}.`, "info");
+  }
+
+  function showStatus(text, type) {
+    statusEl.textContent = text;
+    statusEl.className = 'overlay';
+    statusEl.style.color = { error:'#ef4444', success:'#059669', warning:'#d97706', info:'#64748b' }[type];
+    statusEl.classList.remove('hidden');
+    setTimeout(() => statusEl.classList.add('hidden'), 2500);
+  }
+
+  document.getElementById('btn-prev').addEventListener('click', () => {
+    if (currentIdx > 0) { currentIdx--; render(); }
+  });
+  document.getElementById('btn-next').addEventListener('click', () => {
+    if (currentIdx < LEVELS.length - 1) { currentIdx++; render(); }
+  });
+  document.getElementById('btn-check').addEventListener('click', checkSolution);
+
+  render();
+</script>
+</body>
+</html>
